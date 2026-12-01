@@ -14,7 +14,8 @@
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html,body{height:100%}
+html{height:var(--vvh,100%)}
+body{height:100%}
 body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.5 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden}
 .pad{padding-left:max(3vw,16px,env(safe-area-inset-left,0px));padding-right:max(3vw,16px,env(safe-area-inset-right,0px))}
 header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-top:calc(10px + env(safe-area-inset-top,0px));padding-bottom:10px}
@@ -38,7 +39,11 @@ button:focus-visible,.filebtn:focus-within{outline:2px solid var(--cmd);outline-
 .log b{color:var(--cmd);font-weight:600}
 .log .note{color:var(--soft);font-style:italic}
 #cmd{font:inherit;font-weight:600;color:var(--cmd);background:transparent;border:0;outline:0;padding:0;width:calc(100% - 3ch);min-width:12ch;caret-color:var(--cmd);line-height:var(--lh);height:var(--lh);vertical-align:top}
-footer{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+footer{display:grid;gap:6px;padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#recent button{font-weight:400;color:var(--cmd)}
+#recent .empty{color:var(--soft);font-size:14px;padding-block:9px}
+button[aria-pressed=true]{background:var(--cmd);border-color:var(--cmd);color:var(--paper)}
 footer button{min-width:44px;min-height:40px}
 footer .sep{flex:0 0 8px}
 .about{position:fixed;inset:0;background:color-mix(in srgb,var(--desk) 80%,transparent);display:grid;place-items:center;padding:16px;z-index:5}
@@ -55,7 +60,7 @@ footer .sep{flex:0 0 8px}
 .src{font-size:13px;color:var(--soft);border-top:1px solid var(--edge);padding-top:10px;margin-top:20px}
 .lic{font-size:13px;color:var(--soft);border-top:1px solid var(--edge);margin-top:12px;padding-top:4px}
 .drop{outline:3px dashed var(--cmd);outline-offset:-10px}
-@media(max-width:600px){:root{--lh:22px}h1{font-size:22px}h1 small{display:none}.sheet{padding:calc(var(--lh)/2) 14px 32px;background-image:linear-gradient(var(--bar) 50%,transparent 50%);background-size:100% calc(var(--lh)*6);background-position:0 calc(var(--lh)/2)}.desk{padding-top:0}.status{font-size:14px}button,.filebtn{padding:6px 9px;font-size:13px;flex:none}.tools,footer{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tools{width:100%}header{gap:8px}}
+@media(max-width:600px){:root{--lh:22px}h1{font-size:22px}h1 small{display:none}.sheet{padding:calc(var(--lh)/2) 14px 32px;background-image:linear-gradient(var(--bar) 50%,transparent 50%);background-size:100% calc(var(--lh)*6);background-position:0 calc(var(--lh)/2)}.desk{padding-top:0}.status{font-size:14px}button,.filebtn{padding:6px 9px;font-size:13px;flex:none}.tools,.row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tools{width:100%}header{gap:8px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
 <!--@@HEAD-EXTRAS@@-->
@@ -75,7 +80,7 @@ footer .sep{flex:0 0 8px}
 </header>
 <div class="status pad" aria-live="polite"><span class="loc" id="sLoc">Loading…</span><span class="nums" id="sNums"></span></div>
 <main class="desk pad"><div class="sheet" id="sheet"><div class="upper" id="upper" hidden></div><div class="log" id="log" aria-live="polite"></div></div></main>
-<footer class="pad" id="chips"></footer>
+<footer class="pad"><div class="row" id="recent" hidden></div><div class="row" id="chips"></div></footer>
 
 <div class="about" id="help" hidden><div class="help" id="helpBox">
   <h2>How to play</h2>
@@ -187,10 +192,20 @@ function printUpper(text) {
 }
 const note = (t) => print(t, 'note');
 
+// On touch screens, focusing the input opens the on-screen keyboard. Keep it open
+// while the player is typing; leave it closed when they play with the buttons.
+const coarse = matchMedia('(pointer: coarse)');
+let keepKeyboard = false;
+
 function showPrompt() {
   log.append(input);
   input.value = '';
-  requestAnimationFrame(() => { sheet.scrollTop = sheet.scrollHeight; input.focus({ preventScroll: true }); });
+  renderRecent();
+  // Focus right away: iOS only keeps the keyboard up if focus happens within
+  // the same tap or key press that sent the command.
+  if (!coarse.matches || keepKeyboard) input.focus({ preventScroll: true });
+  sheet.scrollTop = sheet.scrollHeight;
+  requestAnimationFrame(() => { sheet.scrollTop = sheet.scrollHeight; });
 }
 
 function setStatus(s) {
@@ -215,7 +230,7 @@ function drive(r) {
   } catch (e) { return crash(e); }
   if (r.type === 'input') { mode = 'game'; autosave(); return showPrompt(); }
   if (r.type === 'save') {
-    pendingSave = r.state; mode = 'saveName';
+    pendingSave = r.state; mode = 'saveName'; keepKeyboard = true;
     print('\n'); note(`Save under what name? (Enter for "game1") `);
     return showPrompt();
   }
@@ -224,7 +239,7 @@ function drive(r) {
     print('\n');
     if (!names.length) { note('[There are no saved games in this browser yet.]\n'); return guard(() => vm.finishRestore(null)); }
     note(`Saved games: ${names.join(', ')}\nRestore which? (Enter for "${names[names.length - 1]}") `);
-    mode = 'restoreName';
+    mode = 'restoreName'; keepKeyboard = true;
     return showPrompt();
   }
   if (r.type === 'quit') {
@@ -277,12 +292,13 @@ function undo(typed) {
 
 function typeCommand(cmd) {
   if (!input.isConnected) return;
+  keepKeyboard = false;
   if (mode !== 'game') { input.value = cmd; input.focus(); return; }
   submit(cmd);
 }
 
 input.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { e.preventDefault(); submit(input.value); }
+  if (e.key === 'Enter') { e.preventDefault(); keepKeyboard = true; submit(input.value); }
   else if (e.key === 'ArrowUp' && history.length) { e.preventDefault(); histPos = Math.max(0, histPos - 1); input.value = history[histPos]; }
   else if (e.key === 'ArrowDown' && history.length) { e.preventDefault(); histPos = Math.min(history.length, histPos + 1); input.value = history[histPos] || ''; }
 });
@@ -328,10 +344,57 @@ function loadFile(f) {
   f.arrayBuffer().then((b) => boot(new Uint8Array(b), null, f.name.replace(/\.[^.]+$/, ''))).catch(crash);
 }
 
-const chips = ['n', 'e', 's', 'w', 'ne', 'nw', 'se', 'sw', 'up', 'down', '|', 'look', 'inventory', 'take all', 'score', 'wait', 'again'];
-$('chips').innerHTML = chips.map((c) => (c === '|' ? '<span class="sep"></span>' : `<button data-c="${c}">${c === 'inventory' ? 'inv' : c}</button>`)).join('');
+const chips = ['history', '|', 'n', 'e', 's', 'w', 'ne', 'nw', 'se', 'sw', 'up', 'down', '|', 'look', 'inventory', 'take all', 'score', 'wait', 'again'];
+$('chips').innerHTML = chips.map((c) => (c === '|' ? '<span class="sep"></span>'
+  : c === 'history' ? '<button id="bHistory" aria-pressed="false" aria-controls="recent" title="Show recent commands">history</button>'
+  : `<button data-c="${c}">${c === 'inventory' ? 'inv' : c}</button>`)).join('');
 $('chips').addEventListener('click', (e) => { const c = e.target.closest('button')?.dataset.c; if (c) typeCommand(c); });
-$('bUndo').onclick = () => input.isConnected && undo(false);
+
+// Recent commands, newest first: tap to run one. While typing (keyboard open),
+// a tap copies it into the command line instead, so it can be edited.
+const recentEl = $('recent');
+const esc = (t) => t.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+function renderRecent() {
+  if (recentEl.hidden) return;
+  const seen = new Set(), list = [];
+  for (let i = history.length - 1; i >= 0 && list.length < 15; i--) {
+    const c = history[i].trim(), k = c.toLowerCase();
+    if (c && !seen.has(k)) { seen.add(k); list.push(c); }
+  }
+  recentEl.innerHTML = list.length
+    ? list.map((c) => `<button data-c="${esc(c)}">${esc(c)}</button>`).join('')
+    : '<span class="empty">Commands you enter will appear here.</span>';
+}
+$('bHistory').onclick = () => {
+  recentEl.hidden = !recentEl.hidden;
+  $('bHistory').setAttribute('aria-pressed', String(!recentEl.hidden));
+  renderRecent();
+};
+const keepFocus = (e) => { if (document.activeElement === input && e.target.closest('button')) e.preventDefault(); };
+recentEl.addEventListener('pointerdown', keepFocus);
+recentEl.addEventListener('mousedown', keepFocus);
+recentEl.addEventListener('click', (e) => {
+  const c = e.target.closest('button')?.dataset.c;
+  if (!c) return;
+  if (document.activeElement === input) { input.value = c; input.setSelectionRange(c.length, c.length); }
+  else typeCommand(c);
+});
+
+// Size the page to the visible area, so the on-screen keyboard never covers
+// the command line or the buttons. Skipped while the player has pinch-zoomed.
+const vv = window.visualViewport;
+function fitViewport() {
+  if (!vv) return;
+  const root = document.documentElement.style;
+  if (Math.abs(vv.scale - 1) > 0.01) return root.removeProperty('--vvh');
+  root.setProperty('--vvh', `${Math.round(vv.height)}px`);
+  if (vv.offsetTop) window.scrollTo(0, 0);
+  if (input.isConnected) sheet.scrollTop = sheet.scrollHeight;
+}
+vv?.addEventListener('resize', fitViewport);
+vv?.addEventListener('scroll', fitViewport);
+fitViewport();
+$('bUndo').onclick = () => { keepKeyboard = false; if (input.isConnected) undo(false); };
 $('bSave').onclick = () => typeCommand('save');
 $('bRestore').onclick = () => typeCommand('restore');
 $('bRestart').onclick = () => {
@@ -348,7 +411,7 @@ function openPanel(id) {
 }
 function closePanels() {
   document.querySelectorAll('.about').forEach((p) => { p.hidden = true; });
-  if (input.isConnected) input.focus();
+  if (input.isConnected && !coarse.matches) input.focus();
 }
 $('bHelp').onclick = () => openPanel('help');
 $('bAbout').onclick = () => openPanel('about');

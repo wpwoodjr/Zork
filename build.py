@@ -53,7 +53,7 @@ def main():
 
     # Full document for GitHub Pages / any static host.
     page = ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
-            '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
+            '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">\n'
             + head.replace('<!--@@HEAD-EXTRAS@@-->', HEAD_EXTRAS)
             + '</head>\n<body>' + body + '</body>\n</html>\n')
     write(P('dist', 'index.html'), page)
