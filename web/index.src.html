@@ -313,6 +313,19 @@ input.addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowUp' && history.length) { e.preventDefault(); histPos = Math.max(0, histPos - 1); input.value = history[histPos]; fitInput(); }
   else if (e.key === 'ArrowDown' && history.length) { e.preventDefault(); histPos = Math.min(history.length, histPos + 1); input.value = history[histPos] || ''; fitInput(); }
 });
+// With a hardware keyboard, typing anywhere goes to the command line, even after
+// tapping a button left it unfocused. Moving focus during keydown makes the
+// browser insert the character into the command line.
+addEventListener('keydown', (e) => {
+  if (!input.isConnected || document.activeElement === input) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  if (e.key.length !== 1 && e.key !== 'Backspace') return;
+  if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  if ([...document.querySelectorAll('.about')].some((p) => !p.hidden)) return;
+  input.focus({ preventScroll: true });
+  sheet.scrollTop = sheet.scrollHeight;
+});
+
 // Some Android keyboards don't send an Enter keydown; catch the line break itself.
 input.addEventListener('beforeinput', (e) => {
   if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') { e.preventDefault(); send(); }
