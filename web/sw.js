@@ -30,9 +30,19 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // The app's own files: from the versioned cache, else the network.
+  // The app's own files: fresh from the network when online, so a new deploy
+  // shows up on the next launch; the cache when offline or the network stalls.
   if (url.origin === self.location.origin) {
-    e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req)));
+    e.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      const net = fetch(req).then((r) => { if (r.ok) cache.put(req, r.clone()); return r; });
+      const timeout = new Promise((resolve) => setTimeout(resolve, 3000));
+      try {
+        const r = await Promise.race([net, timeout]);
+        if (r) return r;
+      } catch {}
+      return (await cache.match(req, { ignoreSearch: true })) || net;
+    })());
     return;
   }
 

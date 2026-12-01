@@ -37,7 +37,7 @@ button:focus-visible,.filebtn:focus-within{outline:2px solid var(--cmd);outline-
 .log{white-space:pre-wrap;overflow-wrap:anywhere;line-height:var(--lh);max-width:80ch}
 .log b{color:var(--cmd);font-weight:600}
 .log .note{color:var(--soft);font-style:italic}
-#cmd{font:inherit;font-weight:600;color:var(--cmd);background:transparent;border:0;outline:0;padding:0;width:calc(100% - 3ch);min-width:12ch;caret-color:var(--cmd);line-height:var(--lh);height:var(--lh);vertical-align:top}
+#cmd{font:inherit;font-weight:600;color:var(--cmd);background:transparent;border:0;outline:0;padding:0;margin:0;width:calc(100% - 3ch);min-width:12ch;caret-color:var(--cmd);line-height:var(--lh);height:var(--lh);vertical-align:top;resize:none;overflow:hidden;display:inline-block;white-space:pre-wrap}
 footer{display:grid;gap:6px;padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 #recent button{font-weight:400;color:var(--cmd)}
@@ -167,17 +167,25 @@ const store = {
 let vm = null, story = null, storyTitle = '', mode = 'game', pendingSave = null, undoStack = [], history = [], histPos = 0, plain = '';
 let upper = [], upRow = 0, upCol = 0, win = 0;
 
-const input = document.createElement('input');
-input.id = 'cmd'; input.autocomplete = 'off'; input.autocapitalize = 'off'; input.spellcheck = false;
-input.setAttribute('aria-label', 'Command');
+// The command line is a one-row <textarea>, not an <input>: Chrome on Android
+// offers passwords, passkeys and cards for any <input>, but not for a textarea.
+// It stays in place at the end of the transcript while game text is inserted
+// above it, so it never loses focus and the on-screen keyboard stays up.
+const input = document.createElement('textarea');
+input.id = 'cmd'; input.rows = 1; input.spellcheck = false;
+for (const [k, v] of [['autocomplete', 'off'], ['autocorrect', 'off'], ['autocapitalize', 'off'],
+  ['enterkeyhint', 'send'], ['aria-label', 'Command']]) input.setAttribute(k, v);
+const fitInput = () => { input.style.height = ''; input.style.height = `${input.scrollHeight}px`; };
 
 function print(text, cls) {
   if (!text) return;
   plain += text;
-  const last = log.lastChild;
+  // Text goes just above the command line (or at the end when it isn't shown).
+  const anchor = input.isConnected ? input : null;
+  const last = anchor ? anchor.previousSibling : log.lastChild;
   if (!cls && last && last.nodeType === 3) last.data += text;
-  else if (cls) { const e = document.createElement(cls === 'cmd' ? 'b' : 'span'); if (cls === 'note') e.className = 'note'; e.textContent = text; log.append(e); }
-  else log.append(document.createTextNode(text));
+  else if (cls) { const e = document.createElement(cls === 'cmd' ? 'b' : 'span'); if (cls === 'note') e.className = 'note'; e.textContent = text; log.insertBefore(e, anchor); }
+  else log.insertBefore(document.createTextNode(text), anchor);
 }
 function printUpper(text) {
   for (const ch of text) {
@@ -197,8 +205,9 @@ const coarse = matchMedia('(pointer: coarse)');
 let keepKeyboard = false;
 
 function showPrompt() {
-  log.append(input);
+  if (!input.isConnected) log.append(input);
   input.value = '';
+  fitInput();
   renderRecent();
   // Focus right away: iOS only keeps the keyboard up if focus happens within
   // the same tap or key press that sent the command.
@@ -252,7 +261,9 @@ function guard(fn) { try { drive(fn()); } catch (e) { crash(e); } }
 function crash(e) { note(`\n[Interpreter error: ${e.message}]\n`); console.error(e); }
 
 function submit(line) {
-  input.remove();
+  line = line.replace(/[\r\n]+/g, ' ');
+  input.value = '';
+  fitInput();
   print(line, 'cmd'); print('\n');
   if (mode === 'saveName') {
     const name = line.trim() || 'game1';
@@ -280,7 +291,7 @@ function submit(line) {
 
 function undo(typed) {
   if (mode !== 'game') return;
-  if (!typed) { input.remove(); print('undo', 'cmd'); print('\n'); }
+  if (!typed) { print('undo', 'cmd'); print('\n'); }
   const s = undoStack.pop();
   if (!s) note('[Nothing to undo.]\n');
   else { vm.loadSnapshot(s); vm.updateStatus(); note('[Previous move taken back.]\n'); }
@@ -296,10 +307,19 @@ function typeCommand(cmd) {
   submit(cmd);
 }
 
+const send = () => { keepKeyboard = true; submit(input.value); };
 input.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { e.preventDefault(); keepKeyboard = true; submit(input.value); }
-  else if (e.key === 'ArrowUp' && history.length) { e.preventDefault(); histPos = Math.max(0, histPos - 1); input.value = history[histPos]; }
-  else if (e.key === 'ArrowDown' && history.length) { e.preventDefault(); histPos = Math.min(history.length, histPos + 1); input.value = history[histPos] || ''; }
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(); }
+  else if (e.key === 'ArrowUp' && history.length) { e.preventDefault(); histPos = Math.max(0, histPos - 1); input.value = history[histPos]; fitInput(); }
+  else if (e.key === 'ArrowDown' && history.length) { e.preventDefault(); histPos = Math.min(history.length, histPos + 1); input.value = history[histPos] || ''; fitInput(); }
+});
+// Some Android keyboards don't send an Enter keydown; catch the line break itself.
+input.addEventListener('beforeinput', (e) => {
+  if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') { e.preventDefault(); send(); }
+});
+input.addEventListener('input', () => {
+  const i = input.value.search(/[\r\n]/);
+  if (i >= 0) { input.value = input.value.slice(0, i); send(); } else { fitInput(); sheet.scrollTop = sheet.scrollHeight; }
 });
 sheet.addEventListener('click', () => { if (!getSelection().toString() && input.isConnected) input.focus(); });
 
