@@ -1,4 +1,4 @@
-<title>Zork I Player</title>
+<title>Zork</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" rel="stylesheet">
@@ -62,7 +62,7 @@ footer .sep{flex:0 0 8px}
 <!--@@BODY@@-->
 
 <header class="pad">
-  <h1>Zork I <small>on a Z-machine written for the web</small></h1>
+  <h1><span id="gameTitle">Zork</span> <small>on a Z-machine written for the web</small></h1>
   <div class="tools">
     <button id="bUndo" title="Take back your last move">Undo</button>
     <button id="bSave">Save</button>
@@ -160,7 +160,7 @@ const store = {
   keys() { try { return Object.keys(localStorage); } catch { return Object.keys(memStore); } },
 };
 
-let vm = null, story = null, mode = 'game', pendingSave = null, undoStack = [], history = [], histPos = 0, plain = '';
+let vm = null, story = null, storyTitle = '', mode = 'game', pendingSave = null, undoStack = [], history = [], histPos = 0, plain = '';
 let upper = [], upRow = 0, upCol = 0, win = 0;
 
 const input = document.createElement('input');
@@ -288,7 +288,14 @@ input.addEventListener('keydown', (e) => {
 });
 sheet.addEventListener('click', () => { if (!getSelection().toString() && input.isConnected) input.focus(); });
 
-function boot(bytes, resume) {
+// Show which game is loaded in the heading and the tab / window title.
+function setTitle(t) {
+  $('gameTitle').textContent = t || 'Zork';
+  document.title = t || 'Zork';
+}
+
+function boot(bytes, resume, title) {
+  setTitle(title);
   log.textContent = ''; plain = ''; undoStack = []; mode = 'game';
   upper = []; upperEl.hidden = true;
   try {
@@ -301,6 +308,7 @@ function boot(bytes, resume) {
     });
   } catch (e) { $('sLoc').textContent = 'Could not load story'; return crash(e); }
   story = bytes;
+  storyTitle = title;
   const saved = resume || (() => { try { return JSON.parse(store.get(key('auto')) || 'null'); } catch { return null; } })();
   if (saved && saved.save) {
     try {
@@ -317,7 +325,7 @@ function boot(bytes, resume) {
 
 function loadFile(f) {
   if (!f) return;
-  f.arrayBuffer().then((b) => boot(new Uint8Array(b))).catch(crash);
+  f.arrayBuffer().then((b) => boot(new Uint8Array(b), null, f.name.replace(/\.[^.]+$/, ''))).catch(crash);
 }
 
 const chips = ['n', 'e', 's', 'w', 'ne', 'nw', 'se', 'sw', 'up', 'down', '|', 'look', 'inventory', 'take all', 'score', 'wait', 'again'];
@@ -327,7 +335,7 @@ $('bUndo').onclick = () => input.isConnected && undo(false);
 $('bSave').onclick = () => typeCommand('save');
 $('bRestore').onclick = () => typeCommand('restore');
 $('bRestart').onclick = () => {
-  if (mode === 'over' && story) { store.set(key('auto'), ''); return boot(story); }
+  if (mode === 'over' && story) { store.set(key('auto'), ''); return boot(story, null, storyTitle); }
   typeCommand('restart');
 };
 $('file').onchange = (e) => loadFile(e.target.files[0]);
@@ -360,7 +368,7 @@ function start(data) {
   // The story file ships as base64 inside JSON, since the host serves no raw binaries.
   fetch('zork1.json')
     .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then((j) => boot(ZMachine.fromBase64(j.base64), data && data.save ? data : null))
+    .then((j) => boot(ZMachine.fromBase64(j.base64), data && data.save ? data : null, j.title))
     .catch(() => { $('sLoc').textContent = 'No story file'; note('Could not load the bundled story file. Use "Open story…" or drop a version 3 story file here.\n'); });
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});

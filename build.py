@@ -23,7 +23,7 @@ HEAD_EXTRAS = '''<meta name="theme-color" content="#1d3a29">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Zork I">
+<meta name="apple-mobile-web-app-title" content="Zork">
 <meta name="description" content="Play the original Zork I in your browser, on a Z-machine interpreter written for the web.">'''
 
 
@@ -59,7 +59,7 @@ def main():
     write(P('dist', 'index.html'), page)
 
     story = open(P('story', 'zork1.z3'), 'rb').read()
-    story_json = json.dumps({'name': 'zork1.z3', 'release': 119, 'serial': '880429',
+    story_json = json.dumps({'name': 'zork1.z3', 'title': 'Zork I', 'release': 119, 'serial': '880429',
                              'base64': base64.b64encode(story).decode()})
     for d in ('dist', 'dist-artifact'):
         write(P(d, 'zork1.json'), story_json)

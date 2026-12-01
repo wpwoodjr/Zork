@@ -1,7 +1,7 @@
 {
-  "name": "Zork I Player",
-  "short_name": "Zork I",
-  "description": "The original Zork I, played on a Z-machine interpreter written for the web.",
+  "name": "Zork",
+  "short_name": "Zork",
+  "description": "Classic Infocom adventures, starting with the original Zork I, on a Z-machine interpreter written for the web.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
