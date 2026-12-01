@@ -14,7 +14,7 @@ cd dist && python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-Every push to `main` runs the fuzz test, builds the site and deploys it to GitHub Pages (`.github/workflows/pages.yml`).
+To publish, run `./deploy.sh`. It runs the fuzz test, builds the site, and pushes `dist/` to the `gh-pages` branch, which GitHub Pages serves.
 
 Build and play need Python 3 and a browser. The tests need Node.js 18 or later.
 
@@ -58,7 +58,7 @@ The interpreter follows the [Z-Machine Standards Document 1.1](https://inform-fi
 | `web/sw.js` | Service worker for offline play; the build stamps it with a content hash |
 | `web/static/` | Web app manifest and icons |
 | `tools/make-icons.py` | Regenerates the icons from their SVG design (needs Chromium) |
-| `.github/workflows/pages.yml` | Test, build and deploy to GitHub Pages |
+| `deploy.sh` | Test, build and publish `dist/` to the `gh-pages` branch (GitHub Pages) |
 | `story/zork1.z3` | Original Zork I story file, release 119 / serial 880429 |
 | `story/LICENSE-zork1.txt` | Microsoft's MIT license for Zork I |
 | `test/play.js` | Plays a list of commands headlessly and prints the transcript |
