@@ -1,0 +1,367 @@
+<meta charset="utf-8">
+<title>Zork I Player</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion, but hushed: a 1980 mainframe session, not an arcade
+   IDEA fan-fold green-bar printer paper fed through a terminal, the way Zork was first played
+   PICTURE the sheet itself: tractor holes, green bands, the live transcript printing onto it
+   COLOUR desk grey-green ground, paper white, bar green, deep ledger green status band, one ink
+   TYPE IBM Plex Sans Condensed for the masthead + IBM Plex Mono for everything printed
+   LAYOUT one screen: slim masthead + toolbar, status band, the sheet filling the rest, command chips at the foot */
+:root{color-scheme:light dark;--desk:light-dark(#cfd6cb,#050806);--paper:light-dark(#fdfefb,#0e1511);--bar:light-dark(#e2f0df,#14221a);--ink:light-dark(#1b261d,#d6e6d8);--soft:light-dark(#5b6b5e,#8fa594);--cmd:light-dark(#0d6236,#86d9a2);--band:light-dark(#1d3a29,#0a130e);--bandink:#e8f4ea;--hole:light-dark(#cfd6cb,#050806);--edge:light-dark(#b9c4b5,#1f2e24);--lh:24px}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.5 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden}
+.pad{padding-left:max(3vw,16px,env(safe-area-inset-left,0px));padding-right:max(3vw,16px,env(safe-area-inset-right,0px))}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-top:calc(10px + env(safe-area-inset-top,0px));padding-bottom:10px}
+h1{margin:0;font:600 26px/1.05 "IBM Plex Sans Condensed","Arial Narrow",sans-serif;letter-spacing:-.02em;margin-right:auto}
+h1 small{font:400 14px "IBM Plex Mono",monospace;color:var(--soft);margin-left:10px;letter-spacing:0}
+.tools{display:flex;gap:6px;flex-wrap:wrap}
+button,.filebtn{font:600 14px "IBM Plex Mono",monospace;color:var(--ink);background:var(--paper);border:1px solid var(--edge);border-radius:4px;padding:7px 11px;min-height:36px;cursor:pointer}
+button:hover,.filebtn:hover{border-color:var(--cmd);color:var(--cmd)}
+button:active,.filebtn:active{transform:translateY(1px)}
+button:focus-visible,.filebtn:focus-within{outline:2px solid var(--cmd);outline-offset:2px}
+.filebtn input{position:absolute;opacity:0;width:1px;height:1px}
+.status{background:var(--band);color:var(--bandink);display:flex;gap:16px;padding-block:8px;font-weight:600;white-space:nowrap}
+.status .loc{overflow:hidden;text-overflow:ellipsis;margin-right:auto}
+.status .nums{font-variant-numeric:tabular-nums}
+.desk{overflow:hidden;display:flex;justify-content:center;padding-top:14px}
+.sheet{width:min(100%,96ch);background:var(--paper);overflow-y:auto;overscroll-behavior:contain;padding:calc(var(--lh)/2) 56px 40px;
+  background-image:radial-gradient(circle at 20px 12px,var(--hole) 5px,transparent 5.5px),radial-gradient(circle at calc(100% - 20px) 12px,var(--hole) 5px,transparent 5.5px),linear-gradient(var(--bar) 50%,transparent 50%),linear-gradient(90deg,transparent 39px,var(--edge) 39px,var(--edge) 40px,transparent 40px calc(100% - 40px),var(--edge) calc(100% - 40px),var(--edge) calc(100% - 39px),transparent calc(100% - 39px));
+  background-size:100% var(--lh),100% var(--lh),100% calc(var(--lh)*6),100% 100%;background-attachment:local;background-position:0 0,0 0,0 calc(var(--lh)/2),0 0;box-shadow:0 0 0 1px var(--edge)}
+.upper{white-space:pre;overflow:hidden;border-bottom:1px dashed var(--edge);margin-bottom:var(--lh)}
+.log{white-space:pre-wrap;overflow-wrap:anywhere;line-height:var(--lh);max-width:80ch}
+.log b{color:var(--cmd);font-weight:600}
+.log .note{color:var(--soft);font-style:italic}
+#cmd{font:inherit;font-weight:600;color:var(--cmd);background:transparent;border:0;outline:0;padding:0;width:calc(100% - 3ch);min-width:12ch;caret-color:var(--cmd);line-height:var(--lh);height:var(--lh);vertical-align:top}
+footer{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+footer button{min-width:44px;min-height:40px}
+footer .sep{flex:0 0 8px}
+.about{position:fixed;inset:0;background:color-mix(in srgb,var(--desk) 80%,transparent);display:grid;place-items:center;padding:16px;z-index:5}
+.about>div{background:var(--paper);border:1px solid var(--edge);border-radius:6px;max-width:72ch;max-height:100%;overflow:auto;padding:24px;font-size:15px}
+.about h2{font:600 24px/1.1 "IBM Plex Sans Condensed",sans-serif;margin:0 0 12px}
+.about h3{font:600 19px/1.2 "IBM Plex Sans Condensed",sans-serif;margin:22px 0 6px;color:var(--cmd)}
+.about p,.about li{line-height:1.55}
+.about ul{padding-left:1.2em;margin:6px 0}
+.about code{font:600 14px "IBM Plex Mono",monospace;color:var(--cmd);white-space:nowrap}
+.help .lead{font-size:16px}
+.cmds{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 16px;margin:8px 0}
+.cmds dt{font-weight:600;color:var(--cmd);white-space:nowrap}
+.cmds dd{margin:0}
+.src{font-size:13px;color:var(--soft);border-top:1px solid var(--edge);padding-top:10px;margin-top:20px}
+.lic{font-size:13px;color:var(--soft);border-top:1px solid var(--edge);margin-top:12px;padding-top:4px}
+.drop{outline:3px dashed var(--cmd);outline-offset:-10px}
+@media(max-width:600px){:root{--lh:22px}h1{font-size:22px}h1 small{display:none}.sheet{padding:calc(var(--lh)/2) 14px 32px;background-image:linear-gradient(var(--bar) 50%,transparent 50%);background-size:100% calc(var(--lh)*6);background-position:0 calc(var(--lh)/2)}.desk{padding-top:0}.status{font-size:14px}button,.filebtn{padding:6px 9px;font-size:13px;flex:none}.tools,footer{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tools{width:100%}header{gap:8px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+
+<header class="pad">
+  <h1>Zork I <small>on a Z-machine written for the web</small></h1>
+  <div class="tools">
+    <button id="bUndo" title="Take back your last move">Undo</button>
+    <button id="bSave">Save</button>
+    <button id="bRestore">Restore</button>
+    <button id="bRestart">Restart</button>
+    <label class="filebtn" title="Play a different version 3 story file">Open story…<input id="file" type="file" accept=".z3,.dat,.zip,application/octet-stream"></label>
+    <button id="bHelp">Help</button>
+    <button id="bAbout">About</button>
+  </div>
+</header>
+<div class="status pad" aria-live="polite"><span class="loc" id="sLoc">Loading…</span><span class="nums" id="sNums"></span></div>
+<main class="desk pad"><div class="sheet" id="sheet"><div class="upper" id="upper" hidden></div><div class="log" id="log" aria-live="polite"></div></div></main>
+<footer class="pad" id="chips"></footer>
+
+<div class="about" id="help" hidden><div class="help" id="helpBox">
+  <h2>How to play</h2>
+  <p class="lead">Type a short English sentence at the <b>&gt;</b> prompt and press Enter, and Zork tells you what happens. Take as long as you like: time in the game moves only when you enter a command.</p>
+
+  <h3>Talking to Zork</h3>
+  <p>Start with a verb, usually followed by a thing: <code>open the mailbox</code>, <code>read leaflet</code>, <code>look under the rug</code>, <code>put the egg in the trophy case</code>. Leave out "I want to"; Zork assumes it.</p>
+  <ul>
+    <li>Name several things with <b>and</b> or commas, or use <b>all</b> and <b>all but</b>: <code>take all but the knife</code>.</li>
+    <li><b>It</b> means the last thing you mentioned: <code>examine lamp. take it</code>.</li>
+    <li>Put several commands on one line with a period or <b>then</b>: <code>north. take lamp then south</code>.</li>
+    <li>Only the first six letters of a word count, so long words can be cut short.</li>
+    <li>If Zork needs more detail it asks, for example "What do you want to tie the rope to?". Reply with just the missing words.</li>
+    <li>You can ask two kinds of question: <code>what is a grue</code> and <code>where is the lamp</code>.</li>
+  </ul>
+
+  <h3>Moving around</h3>
+  <p>Type a direction: <b>north, south, east, west, northeast, northwest, southeast, southwest, up, down</b>, or their short forms <code>n s e w ne nw se sw u d</code>. In some places <b>in</b>, <b>out</b>, <b>enter</b> and <b>exit</b> work too. Passages twist, so going north and then south won't always bring you back. Draw a map as you go: some areas, like the maze, can't be solved without one.</p>
+
+  <h3>Useful commands</h3>
+  <dl class="cmds">
+    <dt>look, l</dt><dd>Describe where you are again.</dd>
+    <dt>inventory, i</dt><dd>List what you're carrying. Worth checking after the thief has been near.</dd>
+    <dt>examine thing</dt><dd>Take a closer look at something.</dd>
+    <dt>again, g</dt><dd>Repeat your last command.</dd>
+    <dt>wait, z</dt><dd>Let a turn pass to see what happens.</dd>
+    <dt>score</dt><dd>Your points, moves and rank.</dd>
+    <dt>diagnose</dt><dd>How badly hurt you are, useful after a fight.</dd>
+    <dt>verbose</dt><dd>Full room descriptions every time.</dd>
+    <dt>brief</dt><dd>Full descriptions only on a first visit (the default).</dd>
+    <dt>superbrief</dt><dd>Room names only.</dd>
+    <dt>save, restore</dt><dd>Keep your place, or go back to a saved one.</dd>
+    <dt>restart</dt><dd>Start over from the beginning.</dd>
+    <dt>quit, q</dt><dd>End the game and show your final score.</dd>
+    <dt>version</dt><dd>Show the release and serial number.</dd>
+  </dl>
+
+  <h3>The goal</h3>
+  <p>Beneath the white house is a great underground empire holding twenty treasures. You score by finding them, placing them in the trophy case, reaching certain places and doing certain things, up to 350 points. Getting killed costs you points.</p>
+  <ul>
+    <li>Caves are dark. Carry a light, and don't wander in darkness.</li>
+    <li>Read everything. Labels, engravings and books hold clues.</li>
+    <li>Most things you can pick up matter, as treasure or as tools.</li>
+    <li>Creatures fight back, and some are stronger than others. After losing a round, check <code>diagnose</code> and rest a while before the next fight.</li>
+    <li>Beware the thief, a skilled pickpocket.</li>
+    <li>There is no single right order, and some puzzles have more than one answer. Try odd ideas: even a refusal can hint at what would work.</li>
+    <li>Save before you try anything dangerous.</li>
+  </ul>
+
+  <h3>In this player</h3>
+  <ul>
+    <li><b>Undo</b> (the button, or type <code>undo</code>) takes back your last move. You can undo up to 100 moves.</li>
+    <li><b>Save</b> and <b>Restore</b> ask for a name and keep games in this browser. Your current game is also kept automatically, so you can close the page and pick up later.</li>
+    <li>Press ↑ and ↓ in the command line to bring back earlier commands. The buttons along the bottom type common commands for you.</li>
+    <li>Type <code>help</code> at any time to open this page.</li>
+  </ul>
+  <p class="src">Based on the playing instructions in the original Zork I manual, which you can see in the folio scans at the Infocom Gallery (gallery.guetech.org).</p>
+  <button data-close>Back to the game</button>
+</div></div>
+
+<div class="about" id="about" hidden><div>
+  <h2>About this player</h2>
+  <p>A Z-machine interpreter written from the Z-Machine Standards Document 1.1, running the original Infocom story file for Zork I (release 119, serial 880429). It plays any version 3 story file: use <b>Open story…</b> or drop a file on the page.</p>
+  <p>Beyond the original game: <b>undo</b> (type it, or use the button), and your game is kept between visits in this browser. Save and Restore ask for a name and store games in this browser only.</p>
+  <p>Zork I was written by Tim Anderson, Marc Blank, Bruce Daniels and Dave Lebling and published by Infocom. Its source code and story file were released by Microsoft under the MIT License in 2025 (github.com/historicalsource/zork1). The license notice:</p>
+  <div class="lic" id="license"><p>MIT License</p><p>Copyright (c) 2025 Microsoft</p><p>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:</p><p>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p><p>THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p></div>
+  <button id="bClose">Close</button>
+</div></div>
+
+<script>
+/*@@ZMACHINE@@*/
+</script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const sheet = $('sheet'), log = $('log'), upperEl = $('upper');
+const LOG_KEEP = 40000;
+const memStore = {};
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return memStore[k] ?? null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { memStore[k] = v; } },
+  keys() { try { return Object.keys(localStorage); } catch { return Object.keys(memStore); } },
+};
+
+let vm = null, story = null, mode = 'game', pendingSave = null, undoStack = [], history = [], histPos = 0, plain = '';
+let upper = [], upRow = 0, upCol = 0, win = 0;
+
+const input = document.createElement('input');
+input.id = 'cmd'; input.autocomplete = 'off'; input.autocapitalize = 'off'; input.spellcheck = false;
+input.setAttribute('aria-label', 'Command');
+
+function print(text, cls) {
+  if (!text) return;
+  plain += text;
+  const last = log.lastChild;
+  if (!cls && last && last.nodeType === 3) last.data += text;
+  else if (cls) { const e = document.createElement(cls === 'cmd' ? 'b' : 'span'); if (cls === 'note') e.className = 'note'; e.textContent = text; log.append(e); }
+  else log.append(document.createTextNode(text));
+}
+function printUpper(text) {
+  for (const ch of text) {
+    if (ch === '\n') { upRow++; upCol = 0; continue; }
+    if (upRow >= upper.length) continue;
+    const line = upper[upRow].padEnd(upCol);
+    upper[upRow] = line.slice(0, upCol) + ch + line.slice(upCol + 1);
+    upCol++;
+  }
+  upperEl.textContent = upper.join('\n');
+}
+const note = (t) => print(t, 'note');
+
+function showPrompt() {
+  log.append(input);
+  input.value = '';
+  requestAnimationFrame(() => { sheet.scrollTop = sheet.scrollHeight; input.focus({ preventScroll: true }); });
+}
+
+function setStatus(s) {
+  $('sLoc').textContent = s.location || ' ';
+  $('sNums').textContent = s.time
+    ? `Time: ${((s.time.hours + 11) % 12) + 1}:${String(s.time.minutes).padStart(2, '0')} ${s.time.hours < 12 ? 'am' : 'pm'}`
+    : `Score: ${s.score}   Moves: ${s.moves}`;
+}
+
+const key = (k) => `zweb:${vm.serial}:${vm.release}:${k}`;
+const saveNames = () => store.keys().filter((k) => k.startsWith(key('save:'))).map((k) => k.slice(key('save:').length)).sort();
+
+function autosave() {
+  if (!vm || !vm.pendingRead) return;
+  store.set(key('auto'), JSON.stringify({ save: vm.serialize(vm.snapshot()), log: plain.slice(-LOG_KEEP) }));
+}
+
+// Run the VM until it needs us, then handle what it asked for.
+function drive(r) {
+  try {
+    while (r.type === 'busy') r = vm.run();
+  } catch (e) { return crash(e); }
+  if (r.type === 'input') { mode = 'game'; autosave(); return showPrompt(); }
+  if (r.type === 'save') {
+    pendingSave = r.state; mode = 'saveName';
+    print('\n'); note(`Save under what name? (Enter for "game1") `);
+    return showPrompt();
+  }
+  if (r.type === 'restore') {
+    const names = saveNames();
+    print('\n');
+    if (!names.length) { note('[There are no saved games in this browser yet.]\n'); return guard(() => vm.finishRestore(null)); }
+    note(`Saved games: ${names.join(', ')}\nRestore which? (Enter for "${names[names.length - 1]}") `);
+    mode = 'restoreName';
+    return showPrompt();
+  }
+  if (r.type === 'quit') {
+    mode = 'over';
+    note('\n[The game has ended. Press Restart to play again.]\n');
+    store.set(key('auto'), '');
+    input.remove();
+  }
+}
+function guard(fn) { try { drive(fn()); } catch (e) { crash(e); } }
+function crash(e) { note(`\n[Interpreter error: ${e.message}]\n`); console.error(e); }
+
+function submit(line) {
+  input.remove();
+  print(line, 'cmd'); print('\n');
+  if (mode === 'saveName') {
+    const name = line.trim() || 'game1';
+    let ok = true;
+    try { store.set(key('save:' + name), JSON.stringify(vm.serialize(pendingSave))); } catch { ok = false; }
+    pendingSave = null;
+    return guard(() => vm.finishSave(ok));
+  }
+  if (mode === 'restoreName') {
+    const names = saveNames();
+    const name = line.trim() || names[names.length - 1];
+    let state = null;
+    try { state = vm.deserialize(JSON.parse(store.get(key('save:' + name)))); }
+    catch (e) { note(`[Couldn't restore "${name}": ${e instanceof SyntaxError || !store.get(key('save:' + name)) ? 'no such saved game' : e.message}]\n`); }
+    return guard(() => vm.finishRestore(state));
+  }
+  if (mode !== 'game') return;
+  if (line.trim()) { history.push(line); histPos = history.length; }
+  if (/^\s*undo\s*$/i.test(line)) return undo(true);
+  if (/^\s*(help|\?)\s*$/i.test(line)) { note('[Opening the help page.]\n'); print('\n>'); showPrompt(); return openPanel('help'); }
+  undoStack.push(vm.snapshot());
+  if (undoStack.length > 100) undoStack.shift();
+  guard(() => vm.input(line));
+}
+
+function undo(typed) {
+  if (mode !== 'game') return;
+  if (!typed) { input.remove(); print('undo', 'cmd'); print('\n'); }
+  const s = undoStack.pop();
+  if (!s) note('[Nothing to undo.]\n');
+  else { vm.loadSnapshot(s); vm.updateStatus(); note('[Previous move taken back.]\n'); }
+  print('\n>');
+  autosave();
+  showPrompt();
+}
+
+function typeCommand(cmd) {
+  if (!input.isConnected) return;
+  if (mode !== 'game') { input.value = cmd; input.focus(); return; }
+  submit(cmd);
+}
+
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); submit(input.value); }
+  else if (e.key === 'ArrowUp' && history.length) { e.preventDefault(); histPos = Math.max(0, histPos - 1); input.value = history[histPos]; }
+  else if (e.key === 'ArrowDown' && history.length) { e.preventDefault(); histPos = Math.min(history.length, histPos + 1); input.value = history[histPos] || ''; }
+});
+sheet.addEventListener('click', () => { if (!getSelection().toString() && input.isConnected) input.focus(); });
+
+function boot(bytes, resume) {
+  log.textContent = ''; plain = ''; undoStack = []; mode = 'game';
+  upper = []; upperEl.hidden = true;
+  try {
+    vm = new ZMachine(bytes, {
+      print: (t, w) => (w ? printUpper(t) : print(t)),
+      status: setStatus,
+      splitWindow: (n) => { upper = Array(n).fill(''); upperEl.hidden = !n; upperEl.textContent = upper.join('\n'); },
+      setWindow: (w) => { win = w; if (w === 1) { upRow = 0; upCol = 0; } },
+      restarted: () => { log.textContent = ''; plain = ''; undoStack = []; },
+    });
+  } catch (e) { $('sLoc').textContent = 'Could not load story'; return crash(e); }
+  story = bytes;
+  const saved = resume || (() => { try { return JSON.parse(store.get(key('auto')) || 'null'); } catch { return null; } })();
+  if (saved && saved.save) {
+    try {
+      vm.loadSnapshot(vm.deserialize(saved.save));
+      print(saved.log || '');
+      note('\n[Welcome back. Your game is where you left it; type RESTART to begin again.]\n>');
+      vm.updateStatus();
+      return drive(vm.run());
+    } catch (e) { log.textContent = ''; plain = ''; vm.reset(); }
+  }
+  note('[New to Zork? Type HELP or press the Help button to learn how to play.]\n\n');
+  drive(vm.run());
+}
+
+function loadFile(f) {
+  if (!f) return;
+  f.arrayBuffer().then((b) => boot(new Uint8Array(b))).catch(crash);
+}
+
+const chips = ['n', 'e', 's', 'w', 'ne', 'nw', 'se', 'sw', 'up', 'down', '|', 'look', 'inventory', 'take all', 'score', 'wait', 'again'];
+$('chips').innerHTML = chips.map((c) => (c === '|' ? '<span class="sep"></span>' : `<button data-c="${c}">${c === 'inventory' ? 'inv' : c}</button>`)).join('');
+$('chips').addEventListener('click', (e) => { const c = e.target.closest('button')?.dataset.c; if (c) typeCommand(c); });
+$('bUndo').onclick = () => input.isConnected && undo(false);
+$('bSave').onclick = () => typeCommand('save');
+$('bRestore').onclick = () => typeCommand('restore');
+$('bRestart').onclick = () => {
+  if (mode === 'over' && story) { store.set(key('auto'), ''); return boot(story); }
+  typeCommand('restart');
+};
+$('file').onchange = (e) => loadFile(e.target.files[0]);
+// Help and About are overlays: open one, close with its button, Escape, or a click outside.
+function openPanel(id) {
+  const p = $(id);
+  p.hidden = false;
+  p.firstElementChild.scrollTop = 0;
+  requestAnimationFrame(() => p.querySelector('button').focus({ preventScroll: true }));
+}
+function closePanels() {
+  document.querySelectorAll('.about').forEach((p) => { p.hidden = true; });
+  if (input.isConnected) input.focus();
+}
+$('bHelp').onclick = () => openPanel('help');
+$('bAbout').onclick = () => openPanel('about');
+document.querySelectorAll('.about').forEach((p) => {
+  p.addEventListener('click', (e) => { if (e.target === p || e.target.closest('[data-close],#bClose')) closePanels(); });
+});
+addEventListener('keydown', (e) => { if (e.key === 'Escape') closePanels(); });
+addEventListener('dragover', (e) => { e.preventDefault(); sheet.classList.add('drop'); });
+addEventListener('dragleave', () => sheet.classList.remove('drop'));
+addEventListener('drop', (e) => { e.preventDefault(); sheet.classList.remove('drop'); loadFile(e.dataTransfer.files[0]); });
+
+document.fonts?.ready.then(() => { sheet.scrollTop = sheet.scrollHeight; });
+new ResizeObserver(() => { if (input.isConnected) sheet.scrollTop = sheet.scrollHeight; }).observe(sheet);
+window.claude?.hot?.snapshot?.(() => (vm && vm.pendingRead ? { save: vm.serialize(vm.snapshot()), log: plain.slice(-LOG_KEEP) } : {}));
+
+function start(data) {
+  // The story file ships as base64 inside JSON, since the host serves no raw binaries.
+  fetch('zork1.json')
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then((j) => boot(ZMachine.fromBase64(j.base64), data && data.save ? data : null))
+    .catch(() => { $('sLoc').textContent = 'No story file'; note('Could not load the bundled story file. Use "Open story…" or drop a version 3 story file here.\n'); });
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
