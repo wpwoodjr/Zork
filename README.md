@@ -2,15 +2,19 @@
 
 A Z-machine interpreter written from scratch in JavaScript. It plays the original **Zork I** story file in a web browser.
 
+**Play it: https://wpwoodjr.github.io/Zork/**. It's an installable app (PWA). Use your browser's "Install" or "Add to Home Screen" and it works offline.
+
 In 2025, Microsoft released Zork I's source and compiled story file under the MIT License ([historicalsource/zork1](https://github.com/historicalsource/zork1)). This repo bundles that story file (release 119, serial 880429) with a new interpreter and a one-page web player.
 
 ## Quick start
 
 ```sh
-./build.sh
+python3 build.py          # or ./build.sh
 cd dist && python3 -m http.server 8000
 # open http://localhost:8000
 ```
+
+Every push to `main` runs the fuzz test, builds the site and deploys it to GitHub Pages (`.github/workflows/pages.yml`).
 
 Build and play need Python 3 and a browser. The tests need Node.js 18 or later.
 
@@ -24,6 +28,7 @@ Build and play need Python 3 and a browser. The tests need Node.js 18 or later.
 - Your current game is saved automatically, so closing the page loses nothing.
 - Command history with ↑ / ↓, plus buttons for directions and common commands.
 - A built-in **Help** page (type `help`) based on the original manual's playing instructions.
+- **Installable and offline-capable**: web app manifest, icons and a service worker that caches the game after the first visit.
 
 ## How it works
 
@@ -49,7 +54,11 @@ The interpreter follows the [Z-Machine Standards Document 1.1](https://inform-fi
 |---|---|
 | `zmachine.js` | The interpreter core (browser `<script>` or Node `require`) |
 | `web/index.src.html` | The web player page; the interpreter is inlined at build time |
-| `build.sh` | Builds `dist/`: the page, the story file (as base64 JSON) and the license |
+| `build.py` | Builds `dist/` (the installable site) and `dist-artifact/` (the page as content only, for hosts that wrap pages) |
+| `web/sw.js` | Service worker for offline play; the build stamps it with a content hash |
+| `web/static/` | Web app manifest and icons |
+| `tools/make-icons.py` | Regenerates the icons from their SVG design (needs Chromium) |
+| `.github/workflows/pages.yml` | Test, build and deploy to GitHub Pages |
 | `story/zork1.z3` | Original Zork I story file, release 119 / serial 880429 |
 | `story/LICENSE-zork1.txt` | Microsoft's MIT license for Zork I |
 | `test/play.js` | Plays a list of commands headlessly and prints the transcript |

@@ -1,4 +1,3 @@
-<meta charset="utf-8">
 <title>Zork I Player</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -59,6 +58,8 @@ footer .sep{flex:0 0 8px}
 @media(max-width:600px){:root{--lh:22px}h1{font-size:22px}h1 small{display:none}.sheet{padding:calc(var(--lh)/2) 14px 32px;background-image:linear-gradient(var(--bar) 50%,transparent 50%);background-size:100% calc(var(--lh)*6);background-position:0 calc(var(--lh)/2)}.desk{padding-top:0}.status{font-size:14px}button,.filebtn{padding:6px 9px;font-size:13px;flex:none}.tools,footer{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tools{width:100%}header{gap:8px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
+<!--@@HEAD-EXTRAS@@-->
+<!--@@BODY@@-->
 
 <header class="pad">
   <h1>Zork I <small>on a Z-machine written for the web</small></h1>
@@ -363,5 +364,10 @@ function start(data) {
     .catch(() => { $('sLoc').textContent = 'No story file'; note('Could not load the bundled story file. Use "Open story…" or drop a version 3 story file here.\n'); });
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+
+// Installed-app (PWA) builds link a manifest; only those register the offline service worker.
+if (document.querySelector('link[rel=manifest]') && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 }
 </script>
