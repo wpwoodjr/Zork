@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
-"""Build the web player.
+"""Build the web player into dist/: the installable site (GitHub Pages).
 
-dist/            the installable site (GitHub Pages): a full HTML document with
-                 the interpreter inlined, PWA manifest, service worker, icons,
-                 the story file as base64 JSON, and its license.
-dist-artifact/   the same page as content only (no document wrapper, no PWA
-                 parts), for hosts that wrap pages themselves.
+A full HTML document with the interpreter inlined, PWA manifest, service
+worker, icons, the story file as base64 JSON, and its license.
 """
 import base64
 import hashlib
@@ -44,14 +41,9 @@ def main():
     src = src.replace('/*@@ZMACHINE@@*/', js)
     head, body = src.split('<!--@@BODY@@-->')
 
-    for d in ('dist', 'dist-artifact'):
-        shutil.rmtree(P(d), ignore_errors=True)
-        os.makedirs(P(d))
+    shutil.rmtree(P('dist'), ignore_errors=True)
+    os.makedirs(P('dist'))
 
-    # Content-only page (the wrapping host supplies doctype, charset, viewport).
-    write(P('dist-artifact', 'index.html'), head.replace('<!--@@HEAD-EXTRAS@@-->\n', '') + body)
-
-    # Full document for GitHub Pages / any static host.
     page = ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">\n'
             + head.replace('<!--@@HEAD-EXTRAS@@-->', HEAD_EXTRAS)
@@ -61,9 +53,8 @@ def main():
     story = open(P('story', 'zork1.z3'), 'rb').read()
     story_json = json.dumps({'name': 'zork1.z3', 'title': 'Zork I', 'release': 119, 'serial': '880429',
                              'base64': base64.b64encode(story).decode()})
-    for d in ('dist', 'dist-artifact'):
-        write(P(d, 'zork1.json'), story_json)
-        shutil.copy(P('story', 'LICENSE-zork1.txt'), P(d, 'LICENSE-zork1.txt'))
+    write(P('dist', 'zork1.json'), story_json)
+    shutil.copy(P('story', 'LICENSE-zork1.txt'), P('dist', 'LICENSE-zork1.txt'))
 
     for name in sorted(os.listdir(P('web', 'static'))):
         if name != 'icon-maskable.svg':  # source for the PNG only
@@ -76,7 +67,7 @@ def main():
         h.update(open(P('dist', name), 'rb').read())
     write(P('dist', 'sw.js'), read('web', 'sw.js').replace('@@VERSION@@', h.hexdigest()[:12]))
 
-    print('built dist/ (site) and dist-artifact/ (content-only page)')
+    print('built dist/')
     print('serve with: cd dist && python3 -m http.server 8000')
 
 

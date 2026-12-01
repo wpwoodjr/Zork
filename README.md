@@ -55,7 +55,7 @@ The interpreter follows the [Z-Machine Standards Document 1.1](https://inform-fi
 |---|---|
 | `zmachine.js` | The interpreter core (browser `<script>` or Node `require`) |
 | `web/index.src.html` | The web player page; the interpreter is inlined at build time |
-| `build.py` | Builds `dist/` (the installable site) and `dist-artifact/` (the page as content only, for hosts that wrap pages) |
+| `build.py` | Builds `dist/`, the installable site: the page with the interpreter inlined, the story file (as base64 JSON), manifest, icons and service worker |
 | `web/sw.js` | Service worker for offline play; the build stamps it with a content hash |
 | `web/static/` | Web app manifest and icons |
 | `tools/make-icons.py` | Regenerates the icons from their SVG design (needs Chromium) |

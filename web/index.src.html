@@ -1,5 +1,4 @@
 <title>Zork</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" rel="stylesheet">
 <style>
@@ -425,19 +424,18 @@ addEventListener('drop', (e) => { e.preventDefault(); sheet.classList.remove('dr
 
 document.fonts?.ready.then(() => { sheet.scrollTop = sheet.scrollHeight; });
 new ResizeObserver(() => { if (input.isConnected) sheet.scrollTop = sheet.scrollHeight; }).observe(sheet);
-window.claude?.hot?.snapshot?.(() => (vm && vm.pendingRead ? { save: vm.serialize(vm.snapshot()), log: plain.slice(-LOG_KEEP) } : {}));
 
-function start(data) {
-  // The story file ships as base64 inside JSON, since the host serves no raw binaries.
+function start() {
+  // The bundled story file ships as base64 inside JSON.
   fetch('zork1.json')
     .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then((j) => boot(ZMachine.fromBase64(j.base64), data && data.save ? data : null, j.title))
+    .then((j) => boot(ZMachine.fromBase64(j.base64), null, j.title))
     .catch(() => { $('sLoc').textContent = 'No story file'; note('Could not load the bundled story file. Use "Open story…" or drop a version 3 story file here.\n'); });
 }
-window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+start();
 
-// Installed-app (PWA) builds link a manifest; only those register the offline service worker.
-if (document.querySelector('link[rel=manifest]') && 'serviceWorker' in navigator) {
+// Offline support for the installed app.
+if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 }
