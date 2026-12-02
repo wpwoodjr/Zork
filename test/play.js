@@ -1,6 +1,6 @@
 // Headless runner: node test/play.js story.z3 "cmd1" "cmd2" ...   (or commands on stdin, one per line)
 const fs = require('fs');
-const ZMachine = require('../zmachine.js');
+const ZMachine = require('../web/zmachine.js');
 const [story, ...cmds] = process.argv.slice(2);
 const commands = cmds.length ? cmds : fs.readFileSync(0, 'utf8').split('\n').filter(Boolean);
 let out = '', status = null, saves = {};

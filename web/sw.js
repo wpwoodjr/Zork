@@ -1,11 +1,11 @@
 // Service worker: makes the player work offline once it has loaded once.
-// build.py stamps VERSION with a hash of the built files, so each deploy
+// deploy.sh stamps VERSION with a hash of the site's files, so each deploy
 // installs a fresh cache and drops the old one.
 const VERSION = '@@VERSION@@';
 const CACHE = `zork-app-${VERSION}`;
 const FONTS = 'zork-fonts';
 const FILES = [
-  './', 'index.html', 'zork1.json', 'manifest.webmanifest', 'LICENSE-zork1.txt',
+  './', 'index.html', 'zmachine.js', 'zork1.z3', 'manifest.webmanifest', 'LICENSE-zork1.txt',
   'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png',
 ];
 

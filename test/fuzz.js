@@ -1,6 +1,6 @@
 const fs = require('fs');
-const ZMachine = require('../zmachine.js');
-const story = fs.readFileSync('story/zork1.z3');
+const ZMachine = require('../web/zmachine.js');
+const story = fs.readFileSync(require('path').join(__dirname, '../web/zork1.z3'));
 const words = 'n s e w ne nw se sw u d in out look take drop open close read eat drink kill attack get put inventory score again wait climb tree egg lamp sword rug trap door window mailbox leaflet all bottle water sack garlic rope knife troll thief diagnose turn on off light move push pull tie give throw examine search pray jump yell xyzzy echo ulysses odysseus wind boat inflate pump dig sand coffin, and . then it with to from under behind 1 42 -7 " é'.split(' ');
 let total = 0;
 for (let seed = 1; seed <= 40; seed++) {

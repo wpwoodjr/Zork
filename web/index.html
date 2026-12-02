@@ -1,3 +1,8 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Zork</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" rel="stylesheet">
@@ -72,8 +77,17 @@ body.kb .sheet{padding-top:4px;padding-bottom:8px}
 @media(max-height:500px){.sheet{padding-top:4px;padding-bottom:8px}.desk{padding-top:0}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
-<!--@@HEAD-EXTRAS@@-->
-<!--@@BODY@@-->
+<meta name="theme-color" content="#1d3a29">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Zork">
+<meta name="description" content="Play the original Zork I in your browser, on a Z-machine interpreter written for the web.">
+</head>
+<body>
 
 <header class="pad">
   <h1><span id="gameTitle">Zork</span> <small>on a Z-machine written for the web</small></h1>
@@ -159,9 +173,7 @@ body.kb .sheet{padding-top:4px;padding-bottom:8px}
   <button id="bClose">Close</button>
 </div></div>
 
-<script>
-/*@@ZMACHINE@@*/
-</script>
+<script src="zmachine.js"></script>
 <script>
 {
 const $ = (id) => document.getElementById(id);
@@ -499,10 +511,9 @@ document.fonts?.ready.then(() => { sheet.scrollTop = sheet.scrollHeight; });
 new ResizeObserver(() => { if (input.isConnected) sheet.scrollTop = sheet.scrollHeight; }).observe(sheet);
 
 function start() {
-  // The bundled story file ships as base64 inside JSON.
-  fetch('zork1.json')
-    .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then((j) => boot(ZMachine.fromBase64(j.base64), null, j.title))
+  fetch('zork1.z3')
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then((b) => boot(new Uint8Array(b), null, 'Zork I'))
     .catch(() => { $('sLoc').textContent = 'No story file'; note('Could not load the bundled story file. Use "Open story…" or drop a version 3 story file here.\n'); });
 }
 start();
@@ -513,3 +524,5 @@ if ('serviceWorker' in navigator) {
 }
 }
 </script>
+</body>
+</html>

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Generate the app icons in web/static/ from one SVG design.
+"""Generate the app icons in web/ from one SVG design.
 
 The icon echoes the player itself: a sheet of green-bar printer paper with
 tractor-feed holes, the dark status band, and the ">" prompt with a cursor.
 
-Writes icon.svg (rounded, for favicons and "any" purpose) and
-icon-maskable.svg (full-bleed, content inside the maskable safe zone), then
-rasterises PNGs with headless Chromium. Run: python3 tools/make-icons.py
+Writes icon.svg (rounded, for favicons and "any" purpose), then rasterises
+the PNGs with headless Chromium. The maskable icons come from a full-bleed
+variant (content inside the maskable safe zone) kept only in a temp folder. Run: python3 tools/make-icons.py
 """
 import os
 import shutil
@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, 'web', 'static')
+OUT = os.path.join(ROOT, 'web')
 
 PAPER, BAR, BAND, BANDINK, INK, HOLE, EDGE = (
     '#fdfefb', '#e2f0df', '#1d3a29', '#e8f4ea', '#0d6236', '#cfd6cb', '#b9c4b5')
@@ -56,19 +56,20 @@ def render(svg_path, png_path, size, chrome):
 
 
 def main():
-    os.makedirs(OUT, exist_ok=True)
-    files = {'icon.svg': design(True), 'icon-maskable.svg': design(False)}
-    for name, svg in files.items():
-        with open(os.path.join(OUT, name), 'w') as f:
+    tmp = tempfile.mkdtemp()
+    files = {os.path.join(OUT, 'icon.svg'): design(True), os.path.join(tmp, 'icon-maskable.svg'): design(False)}
+    for path, svg in files.items():
+        with open(path, 'w') as f:
             f.write(svg)
     chrome = shutil.which('chromium') or shutil.which('google-chrome') or shutil.which('chromium-browser')
     if not chrome:
-        raise SystemExit('Chromium/Chrome not found; SVGs written, PNGs not rendered.')
-    for src, png, size in [('icon.svg', 'icon-192.png', 192), ('icon.svg', 'icon-512.png', 512),
-                           ('icon-maskable.svg', 'icon-maskable-512.png', 512),
-                           ('icon-maskable.svg', 'apple-touch-icon.png', 180)]:
-        render(os.path.join(OUT, src), os.path.join(OUT, png), size, chrome)
+        raise SystemExit('Chromium/Chrome not found; icon.svg written, PNGs not rendered.')
+    icon, mask = list(files)
+    for src, png, size in [(icon, 'icon-192.png', 192), (icon, 'icon-512.png', 512),
+                           (mask, 'icon-maskable-512.png', 512), (mask, 'apple-touch-icon.png', 180)]:
+        render(src, os.path.join(OUT, png), size, chrome)
         print('wrote', os.path.relpath(os.path.join(OUT, png), ROOT))
+    shutil.rmtree(tmp, ignore_errors=True)
 
 
 if __name__ == '__main__':
