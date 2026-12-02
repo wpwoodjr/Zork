@@ -96,7 +96,8 @@ body.kb .sheet{padding-top:4px;padding-bottom:8px}
     <button id="bSave">Save</button>
     <button id="bRestore">Restore</button>
     <button id="bRestart">Restart</button>
-    <label class="filebtn" title="Play a different version 3 story file">Open story…<input id="file" type="file" accept=".z3,.dat,.zip,application/octet-stream"></label>
+    <label class="filebtn" title="Play a different version 3 story file">Open story…<input id="file" type="file" accept=".z3,.dat,application/octet-stream"></label>
+    <button id="bBuiltin" hidden title="Go back to the built-in game">Play Zork I</button>
     <button id="bHelp">Help</button>
     <button id="bAbout">About</button>
   </div>
@@ -166,7 +167,7 @@ body.kb .sheet{padding-top:4px;padding-bottom:8px}
 
 <div class="about" id="about" hidden><div>
   <h2>About this player</h2>
-  <p>A Z-machine interpreter written from the Z-Machine Standards Document 1.1, running the original Infocom story file for Zork I (release 119, serial 880429). It plays any version 3 story file: use <b>Open story…</b> or drop a file on the page.</p>
+  <p>A Z-machine interpreter written from the Z-Machine Standards Document 1.1, running the original Infocom story file for Zork I (release 119, serial 880429). It plays any version 3 story file: use <b>Open story…</b> or drop a file on the page. The game you open is kept in this browser, so it is still there next time, and your place in each game is saved separately. <b>Play Zork I</b> switches back.</p>
   <p>Beyond the original game: <b>undo</b> (type it, or use the button), and your game is kept between visits in this browser. Save and Restore ask for a name and store games in this browser only.</p>
   <p>Zork I was written by Tim Anderson, Marc Blank, Bruce Daniels and Dave Lebling and published by Infocom. Its source code and story file were released by Microsoft under the MIT License in 2025 (github.com/historicalsource/zork1). The license notice:</p>
   <div class="lic" id="license"><p>MIT License</p><p>Copyright (c) 2025 Microsoft</p><p>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:</p><p>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p><p>THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p></div>
@@ -376,18 +377,25 @@ function setTitle(t) {
 const WELCOME = '\n[Welcome back. Your game is where you left it; type RESTART to begin again.]\n>';
 
 function boot(bytes, resume, title) {
-  setTitle(title);
-  transient = null; log.textContent = ''; plain = ''; undoStack = []; mode = 'game';
-  upper = []; upperEl.hidden = true;
+  // Check the file first, so a bad one leaves the current game alone.
+  let next;
   try {
-    vm = new ZMachine(bytes, {
+    next = new ZMachine(bytes, {
       print: (t, w) => (w ? printUpper(t) : print(t)),
       status: setStatus,
       splitWindow: (n) => { upper = Array(n).fill(''); upperEl.hidden = !n; upperEl.textContent = upper.join('\n'); },
       setWindow: (w) => { win = w; if (w === 1) { upRow = 0; upCol = 0; } },
       restarted: () => { transient = null; log.textContent = ''; plain = ''; undoStack = []; },
     });
-  } catch (e) { $('sLoc').textContent = 'Could not load story'; return crash(e); }
+  } catch (e) {
+    if (vm) openFailed(e);
+    else { $('sLoc').textContent = 'Could not load story'; crash(e); }
+    return false;
+  }
+  vm = next;
+  setTitle(title);
+  transient = null; log.textContent = ''; plain = ''; undoStack = []; mode = 'game';
+  upper = []; upperEl.hidden = true;
   story = bytes;
   storyTitle = title;
   const saved = resume || (() => { try { return JSON.parse(store.get(key('auto')) || 'null'); } catch { return null; } })();
@@ -398,16 +406,43 @@ function boot(bytes, resume, title) {
       print((saved.log || '').split(WELCOME).join(''));
       showTransient(WELCOME);
       vm.updateStatus();
-      return drive(vm.run());
+      drive(vm.run());
+      return true;
     } catch (e) { log.textContent = ''; plain = ''; vm.reset(); }
   }
   note('[New to Zork? Type HELP or press the Help button to learn how to play.]\n\n');
   drive(vm.run());
+  return true;
 }
+
+// A story file the player opens is kept in localStorage (as base64), so the
+// app starts with it next time. Only the latest one is kept; each game's
+// autosave and named saves are stored separately, keyed by its serial number.
+const STORY_KEY = 'zweb:story';
+const BUILTIN = { file: 'zork1.z3', title: 'Zork I' };
 
 function loadFile(f) {
   if (!f) return;
-  f.arrayBuffer().then((b) => boot(new Uint8Array(b), null, f.name.replace(/\.[^.]+$/, ''))).catch(crash);
+  f.arrayBuffer().then((b) => {
+    const bytes = new Uint8Array(b), title = f.name.replace(/\.[^.]+$/, '');
+    if (bytes[0] === 0x50 && bytes[1] === 0x4b) throw new Error('It is a zip archive: unzip it and open the story file inside.');
+    if (!boot(bytes, null, title)) return;
+    showBuiltinButton(true);
+    try { localStorage.setItem(STORY_KEY, JSON.stringify({ title, base64: ZMachine.toBase64(bytes) })); }
+    catch { note('[This browser has no room to keep the game file, so next time you will need to open it again.]\n'); }
+  }).catch(openFailed);
+  $('file').value = '';
+}
+function openFailed(e) {
+  note(`\n[Couldn't open that file. ${e.message}]\n`); print('>');
+  sheet.scrollTop = sheet.scrollHeight;
+}
+function showBuiltinButton(show) { $('bBuiltin').hidden = !show; }
+function loadBuiltin() {
+  fetch(BUILTIN.file)
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then((b) => { boot(new Uint8Array(b), null, BUILTIN.title); showBuiltinButton(false); })
+    .catch(() => { $('sLoc').textContent = 'No story file'; note('Could not load the bundled story file. Use "Open story…" or drop a version 3 story file here.\n'); });
 }
 
 const chips = ['history', '|', 'n', 'e', 's', 'w', 'ne', 'nw', 'se', 'sw', 'up', 'down', '|', 'look', 'inventory', 'take all', 'score', 'wait', 'again'];
@@ -486,6 +521,7 @@ $('bRestart').onclick = () => {
   typeCommand('restart');
 };
 $('file').onchange = (e) => loadFile(e.target.files[0]);
+$('bBuiltin').onclick = () => { try { localStorage.removeItem(STORY_KEY); } catch {} loadBuiltin(); };
 // Help and About are overlays: open one, close with its button, Escape, or a click outside.
 function openPanel(id) {
   const p = $(id);
@@ -511,10 +547,13 @@ document.fonts?.ready.then(() => { sheet.scrollTop = sheet.scrollHeight; });
 new ResizeObserver(() => { if (input.isConnected) sheet.scrollTop = sheet.scrollHeight; }).observe(sheet);
 
 function start() {
-  fetch('zork1.z3')
-    .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-    .then((b) => boot(new Uint8Array(b), null, 'Zork I'))
-    .catch(() => { $('sLoc').textContent = 'No story file'; note('Could not load the bundled story file. Use "Open story…" or drop a version 3 story file here.\n'); });
+  // Start with the game the player opened last, if there is one.
+  try {
+    const kept = JSON.parse(localStorage.getItem(STORY_KEY) || 'null');
+    if (kept && boot(ZMachine.fromBase64(kept.base64), null, kept.title)) return showBuiltinButton(true);
+  } catch {}
+  try { localStorage.removeItem(STORY_KEY); } catch {}  // missing, or no longer loads
+  loadBuiltin();
 }
 start();
 

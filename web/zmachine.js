@@ -86,6 +86,9 @@
     constructor(storyBytes, opts = {}) {
       this.original = new Uint8Array(storyBytes);
       this.version = this.original[0];
+      if (!(this.version >= 1 && this.version <= 8) || this.original.length < 64) {
+        throw new ZMachineError('This is not a Z-machine story file.');
+      }
       if (this.version !== 3) {
         throw new ZMachineError(
           `This story file is Z-machine version ${this.version}; this interpreter supports version 3 games only.`
