@@ -27,7 +27,7 @@ Build and play need Python 3 and a browser. The tests need Node.js 18 or later.
 - **Save / Restore** to named slots kept in the browser's localStorage.
 - Your current game is saved automatically, so closing the page loses nothing.
 - Command history with ↑ / ↓, plus buttons for directions and common commands.
-- **Touch-friendly**: the on-screen keyboard stays closed while you play with the buttons and stays open while you type. A **history** row lets you tap to rerun recent commands, or copy one into the line to edit while typing. The layout shrinks to fit above the keyboard. With a hardware (e.g. Bluetooth) keyboard, typing anywhere goes straight to the command line.
+- **Touch-friendly**: the on-screen keyboard stays closed while you play with the buttons and stays open while you type. A **history** row lets you tap to rerun recent commands, or copy one into the line to edit while typing. The layout shrinks to fit above the keyboard, and while you type, the header and shortcut buttons fold away to leave more room for the game. With a hardware (e.g. Bluetooth) keyboard, typing anywhere goes straight to the command line.
 - A built-in **Help** page (type `help`) based on the original manual's playing instructions.
 - **Installable and offline-capable**: web app manifest, icons and a service worker that caches the game after the first visit.
 

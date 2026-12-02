@@ -60,6 +60,16 @@ footer .sep{flex:0 0 8px}
 .lic{font-size:13px;color:var(--soft);border-top:1px solid var(--edge);margin-top:12px;padding-top:4px}
 .drop{outline:3px dashed var(--cmd);outline-offset:-10px}
 @media(max-width:600px){:root{--lh:22px}h1{font-size:22px}h1 small{display:none}.sheet{padding:calc(var(--lh)/2) 14px 32px;background-image:linear-gradient(var(--bar) 50%,transparent 50%);background-size:100% calc(var(--lh)*6);background-position:0 calc(var(--lh)/2)}.desk{padding-top:0}.status{font-size:14px}button,.filebtn{padding:6px 9px;font-size:13px;flex:none}.tools,.row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tools{width:100%}header{gap:8px}}
+/* On-screen keyboard open: drop the masthead and shortcut buttons so more of the
+   transcript fits; the history toggle moves into the status band. */
+body.kb{grid-template-rows:auto minmax(0,1fr) auto}
+body.kb header,body.kb #chips{display:none}
+body.kb footer{padding-top:6px;padding-bottom:6px}
+body.kb footer:has(#recent[hidden]){display:none}
+.status #bHistory{font-size:12px;min-height:0;min-width:0;padding:0 8px;line-height:20px;margin-block:-2px;background:transparent;color:var(--bandink);border-color:color-mix(in srgb,var(--bandink) 45%,transparent)}
+.status #bHistory[aria-pressed=true]{background:var(--bandink);color:var(--band)}
+body.kb .sheet{padding-top:4px;padding-bottom:8px}
+@media(max-height:500px){.sheet{padding-top:4px;padding-bottom:8px}.desk{padding-top:0}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
 <!--@@HEAD-EXTRAS@@-->
@@ -177,8 +187,17 @@ for (const [k, v] of [['autocomplete', 'off'], ['autocorrect', 'off'], ['autocap
   ['enterkeyhint', 'send'], ['aria-label', 'Command']]) input.setAttribute(k, v);
 const fitInput = () => { input.style.height = ''; input.style.height = `${input.scrollHeight}px`; };
 
+// A note shown only until the player's next command, and never saved in the log.
+let transient = null;
+function showTransient(text) {
+  transient = document.createElement('span');
+  transient.className = 'note'; transient.textContent = text;
+  log.insertBefore(transient, input.isConnected ? input : null);
+}
+
 function print(text, cls) {
   if (!text) return;
+  if (cls === 'cmd' && transient) { transient.remove(); transient = null; }
   plain += text;
   // Text goes just above the command line (or at the end when it isn't shown).
   const anchor = input.isConnected ? input : null;
@@ -342,9 +361,11 @@ function setTitle(t) {
   document.title = t || 'Zork';
 }
 
+const WELCOME = '\n[Welcome back. Your game is where you left it; type RESTART to begin again.]\n>';
+
 function boot(bytes, resume, title) {
   setTitle(title);
-  log.textContent = ''; plain = ''; undoStack = []; mode = 'game';
+  transient = null; log.textContent = ''; plain = ''; undoStack = []; mode = 'game';
   upper = []; upperEl.hidden = true;
   try {
     vm = new ZMachine(bytes, {
@@ -352,7 +373,7 @@ function boot(bytes, resume, title) {
       status: setStatus,
       splitWindow: (n) => { upper = Array(n).fill(''); upperEl.hidden = !n; upperEl.textContent = upper.join('\n'); },
       setWindow: (w) => { win = w; if (w === 1) { upRow = 0; upCol = 0; } },
-      restarted: () => { log.textContent = ''; plain = ''; undoStack = []; },
+      restarted: () => { transient = null; log.textContent = ''; plain = ''; undoStack = []; },
     });
   } catch (e) { $('sLoc').textContent = 'Could not load story'; return crash(e); }
   story = bytes;
@@ -361,8 +382,9 @@ function boot(bytes, resume, title) {
   if (saved && saved.save) {
     try {
       vm.loadSnapshot(vm.deserialize(saved.save));
-      print(saved.log || '');
-      note('\n[Welcome back. Your game is where you left it; type RESTART to begin again.]\n>');
+      // Logs saved by earlier versions include the welcome note; drop it.
+      print((saved.log || '').split(WELCOME).join(''));
+      showTransient(WELCOME);
       vm.updateStatus();
       return drive(vm.run());
     } catch (e) { log.textContent = ''; plain = ''; vm.reset(); }
@@ -405,6 +427,8 @@ $('bHistory').onclick = () => {
 const keepFocus = (e) => { if (document.activeElement === input && e.target.closest('button')) e.preventDefault(); };
 recentEl.addEventListener('pointerdown', keepFocus);
 recentEl.addEventListener('mousedown', keepFocus);
+$('bHistory').addEventListener('pointerdown', keepFocus);
+$('bHistory').addEventListener('mousedown', keepFocus);
 recentEl.addEventListener('click', (e) => {
   const c = e.target.closest('button')?.dataset.c;
   if (!c) return;
@@ -415,11 +439,27 @@ recentEl.addEventListener('click', (e) => {
 // Size the page to the visible area, so the on-screen keyboard never covers
 // the command line or the buttons. Skipped while the player has pinch-zoomed.
 const vv = window.visualViewport;
+// The on-screen keyboard counts as open when the command line has focus and the
+// visible area is well short of the tallest seen at this width (rotating the
+// phone changes the width). A hardware keyboard leaves the height alone.
+const tallest = {};
+function fitKeyboard() {
+  const h = vv ? vv.height : innerHeight, w = Math.round(innerWidth);
+  tallest[w] = Math.max(tallest[w] || 0, h);
+  const kb = coarse.matches && document.activeElement === input && h < tallest[w] * 0.75;
+  if (kb === document.body.classList.contains('kb')) return;
+  document.body.classList.toggle('kb', kb);
+  const hist = $('bHistory');
+  if (kb) $('sNums').before(hist); else $('chips').prepend(hist);
+}
+input.addEventListener('focus', fitKeyboard);
+input.addEventListener('blur', fitKeyboard);
 function fitViewport() {
   if (!vv) return;
   const root = document.documentElement.style;
   if (Math.abs(vv.scale - 1) > 0.01) return root.removeProperty('--vvh');
   root.setProperty('--vvh', `${Math.round(vv.height)}px`);
+  fitKeyboard();
   if (vv.offsetTop) window.scrollTo(0, 0);
   if (input.isConnected) sheet.scrollTop = sheet.scrollHeight;
 }
