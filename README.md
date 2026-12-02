@@ -24,7 +24,7 @@ Any static web server works for playing. The tests need Node.js 18 or later.
 - Built for **version 3** story files, the format of most classic Infocom games (Zork I–III, Hitchhiker's Guide, Planetfall, Deadline…). It has been tested with Zork I. Load another game with **Open story…** or drop the file onto the page. The browser keeps the game you opened, so the app starts with it next time; **Play Zork I** switches back.
 - The original game, unmodified, with its own parser and responses.
 - Status line showing your location, score and move count.
-- **Undo** (up to 100 moves). Type `undo` or use the button.
+- **Undo and Redo** (up to 100 moves), which also take back or put back the move's text on screen. The history is kept with your game, so it survives closing the app. Use the buttons, type `undo` / `redo`, or press Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) while the command line is empty.
 - **Save / Restore** to named slots kept in the browser's localStorage.
 - Your current game is saved automatically, so closing the page loses nothing.
 - Command history with ↑ / ↓, plus buttons for directions and common commands.
