@@ -692,8 +692,12 @@ function start() {
 start();
 
 // Offline support for the installed app.
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+// After 'load', so precaching doesn't slow the first visit. 'updateViaCache: none'
+// checks sw.js with the server, never the HTTP cache.
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch((e) => console.warn('Service worker registration failed:', e));
+  });
 }
 }
 </script>

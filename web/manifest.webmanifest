@@ -2,6 +2,7 @@
   "name": "Zork",
   "short_name": "Zork",
   "description": "Classic Infocom adventures, starting with the original Zork I, on a Z-machine interpreter written for the web.",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

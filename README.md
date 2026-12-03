@@ -30,7 +30,7 @@ Any static web server works for playing. The tests need Node.js 18 or later.
 - Command history with ↑ / ↓, plus buttons for directions and common commands.
 - **Touch-friendly**: the on-screen keyboard stays closed while you play with the buttons and stays open while you type. A **history** row lets you tap to rerun recent commands, or copy one into the line to edit while typing. The layout shrinks to fit above the keyboard, and while you type, the header and shortcut buttons fold away to leave more room for the game. With a hardware (e.g. Bluetooth) keyboard, typing anywhere goes straight to the command line.
 - A built-in **Help** page (type `help`) based on the original manual's playing instructions.
-- **Installable and offline-capable**: web app manifest, icons and a service worker that caches the game after the first visit.
+- **Installable and offline-capable**: web app manifest, icons and a service worker that caches the game after the first visit. A new version shows on the next load when online; offline, or on a connection that stalls for 3 seconds, the cached copy opens.
 
 ## How it works
 
@@ -65,13 +65,17 @@ The interpreter follows the [Z-Machine Standards Document 1.1](https://inform-fi
 | `deploy.sh` | Test and publish `web/` to the `gh-pages` branch (GitHub Pages) |
 | `test/play.js` | Plays a list of commands headlessly and prints the transcript |
 | `test/fuzz.js` | Runs ~23,000 random commands across 40 random seeds to catch interpreter errors |
+| `test/pwa.mjs` | Tests offline use, updates and installability in headless Chromium |
 
 ## Testing
 
 ```sh
 node test/play.js web/zork1.z3 "open mailbox" "read leaflet" "south" "east"
 node test/fuzz.js
+node --experimental-websocket test/pwa.mjs   # needs Chromium; Node 22+ can drop the flag
 ```
+
+`test/pwa.mjs` checks the service worker and manifest in headless Chromium, against a server that caches like GitHub Pages: a deploy shows on the very next load (same tab, reload or new tab) with the page and interpreter from the same version, the game opens offline at once, and on a connection that stops answering it opens from the cache after one 3-second wait.
 
 ## Limitations
 
